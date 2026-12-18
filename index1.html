@@ -1,0 +1,1893 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clarity — Personal Daily Planner</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 2px 10px rgba(0, 0, 0, 0.03)',
+                        'card': '0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02)',
+                        'elevated': '0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar & Micro-Animations */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.35);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.55);
+        }
+
+        /* Things 3 Inspired Custom Checkbox */
+        .custom-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            border: 1.75px solid #cbd5e1;
+            background-color: transparent;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            flex-shrink: 0;
+        }
+        .dark .custom-checkbox {
+            border-color: #475569;
+        }
+        .custom-checkbox:hover {
+            border-color: #3b82f6;
+            transform: scale(1.06);
+        }
+        .custom-checkbox:checked {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+            transform: scale(1);
+        }
+        .custom-checkbox:checked::after {
+            content: '';
+            position: absolute;
+            left: 6px;
+            top: 2.5px;
+            width: 5px;
+            height: 10px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+            animation: checkmarkPop 0.2s ease-out forwards;
+        }
+
+        /* Priority ring colors on unchecked checkbox */
+        .custom-checkbox.prio-high:not(:checked) { border-color: #ef4444; }
+        .custom-checkbox.prio-medium:not(:checked) { border-color: #f59e0b; }
+        .custom-checkbox.prio-low:not(:checked) { border-color: #10b981; }
+
+        @keyframes checkmarkPop {
+            0% { opacity: 0; transform: rotate(45deg) scale(0.5); }
+            100% { opacity: 1; transform: rotate(45deg) scale(1); }
+        }
+
+        /* Task Card Enter/Exit Animations */
+        @keyframes slideFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .task-enter {
+            animation: slideFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Circular Progress Ring Transition */
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+
+        /* Toast Animation */
+        @keyframes toastSlideUp {
+            from { opacity: 0; transform: translate(-50%, 16px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .toast-active {
+            animation: toastSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-blue-500/20 selection:text-blue-600 transition-colors duration-200 overflow-x-hidden">
+
+    <!-- Mobile Backdrop Overlay -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-30 hidden lg:hidden transition-opacity" onclick="toggleMobileSidebar(false)"></div>
+
+    <div class="min-h-screen flex flex-col lg:flex-row max-w-[1600px] mx-auto">
+
+        <!-- SIDEBAR NAVIGATION & PRODUCTIVITY DASHBOARD -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-white dark:bg-[#111827] border-r border-slate-200/80 dark:border-slate-800/80 transform -translate-x-full lg:translate-x-0 lg:static lg:shrink-0 transition-transform duration-300 ease-in-out flex flex-col justify-between h-screen lg:sticky lg:top-0">
+            
+            <div class="p-5 overflow-y-auto flex-1 space-y-6">
+                <!-- App Brand & Close Button -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                        </div>
+                        <span class="font-bold text-lg tracking-tight text-slate-900 dark:text-white">Clarity</span>
+                    </div>
+
+                    <div class="flex items-center gap-1">
+                        <!-- Close button on mobile -->
+                        <button onclick="toggleMobileSidebar(false)" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Daily Productivity Card -->
+                <div class="bg-slate-50/90 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-200/60 dark:border-slate-700/50">
+                    <div class="flex items-center gap-3.5">
+                        <!-- Circular SVG Progress -->
+                        <div class="relative w-12 h-12 shrink-0 flex items-center justify-center">
+                            <svg class="w-12 h-12" viewBox="0 0 48 48">
+                                <circle class="text-slate-200 dark:text-slate-700" stroke-width="4" stroke="currentColor" fill="transparent" r="20" cx="24" cy="24" />
+                                <circle id="progressRing" class="text-blue-500 progress-ring-circle" stroke-width="4" stroke-dasharray="125.66" stroke-dashoffset="125.66" stroke-linecap="round" stroke="currentColor" fill="transparent" r="20" cx="24" cy="24" />
+                            </svg>
+                            <span id="progressPercentText" class="absolute text-[11px] font-bold text-slate-700 dark:text-slate-200">0%</span>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p id="lblDailyProgress" class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Kunlik natija</p>
+                            <p id="progressSummaryText" class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate mt-0.5">0 / 0 bajarildi</p>
+                            <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full mt-2 overflow-hidden">
+                                <div id="progressBarLinear" class="bg-blue-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mini Quick Stats -->
+                    <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-slate-200/70 dark:border-slate-700/60 text-center">
+                        <div>
+                            <span id="statActive" class="block text-sm font-bold text-slate-800 dark:text-slate-100">0</span>
+                            <span id="lblStatActive" class="text-[11px] text-slate-500 dark:text-slate-400">Faol</span>
+                        </div>
+                        <div>
+                            <span id="statHigh" class="block text-sm font-bold text-amber-500">0</span>
+                            <span id="lblStatHigh" class="text-[11px] text-slate-500 dark:text-slate-400">Muhim</span>
+                        </div>
+                        <div>
+                            <span id="statOverdue" class="block text-sm font-bold text-rose-500">0</span>
+                            <span id="lblStatOverdue" class="text-[11px] text-slate-500 dark:text-slate-400">Kechikkan</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Smart Views (Status Filters) -->
+                <div>
+                    <p id="lblViewsSection" class="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Bo'limlar</p>
+                    <nav class="space-y-1" id="statusFilterList">
+                        <button data-status="all" onclick="setStatusFilter('all')" class="status-nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors">
+                            <span class="flex items-center gap-2.5">
+                                <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                                <span id="navAllText">Barchasi</span>
+                            </span>
+                            <span id="count-all" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">0</span>
+                        </button>
+                        <button data-status="active" onclick="setStatusFilter('active')" class="status-nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors">
+                            <span class="flex items-center gap-2.5">
+                                <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 3"></path></svg>
+                                <span id="navActiveText">Faol</span>
+                            </span>
+                            <span id="count-active" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">0</span>
+                        </button>
+                        <button data-status="overdue" onclick="setStatusFilter('overdue')" class="status-nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors">
+                            <span class="flex items-center gap-2.5">
+                                <svg class="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                <span id="navOverdueText">Muddati o'tgan</span>
+                            </span>
+                            <span id="count-overdue" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">0</span>
+                        </button>
+                        <button data-status="completed" onclick="setStatusFilter('completed')" class="status-nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors">
+                            <span class="flex items-center gap-2.5">
+                                <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                <span id="navCompletedText">Bajarilgan</span>
+                            </span>
+                            <span id="count-completed" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">0</span>
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Categories Filter -->
+                <div>
+                    <div class="flex items-center justify-between px-2.5 mb-2">
+                        <p id="lblCategoriesSection" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Kategoriyalar</p>
+                        <button id="clearCatBtn" onclick="setCategoryFilter('all')" class="text-[11px] text-blue-500 hover:underline hidden">Tozalash</button>
+                    </div>
+                    <nav class="space-y-1" id="categoryFilterList">
+                        <!-- Dynamically rendered categories -->
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Sidebar Footer Actions & Shortcuts Hint -->
+            <div class="p-4 border-t border-slate-200/80 dark:border-slate-800/80 space-y-2.5">
+                <div class="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 px-1">
+                    <span><span id="lblShortcutAdd">Tez qo'shish:</span> <kbd class="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 font-mono text-[10px]">N</kbd></span>
+                    <span><span id="lblShortcutSearch">Qidirish:</span> <kbd class="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 font-mono text-[10px]">/</kbd></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btnClearDone" onclick="clearCompletedTasks()" class="flex-1 text-xs font-medium py-2 px-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200/70 dark:border-slate-700/70">
+                        Bajarilganlarni o'chirish
+                    </button>
+                    <button id="btnResetDemo" onclick="resetDemoData()" class="text-xs font-medium py-2 px-2.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200/70 dark:border-slate-700/70" title="Restore sample tasks">
+                        Namuna
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE -->
+        <main class="flex-1 min-w-0 flex flex-col">
+            
+            <!-- Top Sticky Header -->
+            <header class="sticky top-0 z-20 bg-[#F8FAFC]/85 dark:bg-[#0B0F19]/85 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/60 px-4 sm:px-8 py-4">
+                <div class="max-w-4xl mx-auto flex flex-col gap-3">
+                    
+                    <!-- Top Row: Greeting + Language Switcher Pill + Theme Toggle -->
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <button onclick="toggleMobileSidebar(true)" class="p-2 -ml-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 lg:hidden shrink-0" aria-label="Open Menu">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"></path>
+                                </svg>
+                            </button>
+                            <div class="min-w-0">
+                                <h1 id="greetingHeading" class="text-lg sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white truncate">Xayrli kun</h1>
+                                <p id="currentDateDisplay" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium truncate">Chorshanba, 16-dekabr</p>
+                            </div>
+                        </div>
+
+                        <!-- Right Controls: Segmented Language Switcher (UZ | EN | RU) + Theme Toggle -->
+                        <div class="flex items-center gap-2 shrink-0">
+                            <!-- Segmented Language Pill -->
+                            <div role="group" aria-label="Language Switcher" class="inline-flex items-center p-1 rounded-xl bg-slate-200/75 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80">
+                                <button type="button" data-lang="uz" onclick="setLanguage('uz')" class="lang-btn px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer">UZ</button>
+                                <button type="button" data-lang="en" onclick="setLanguage('en')" class="lang-btn px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer">EN</button>
+                                <button type="button" data-lang="ru" onclick="setLanguage('ru')" class="lang-btn px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer">RU</button>
+                            </div>
+
+                            <!-- Dark / Light Mode Toggle -->
+                            <button id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Theme" class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                                <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="5"></circle>
+                                    <path stroke-linecap="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+                                </svg>
+                                <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Row: Real-time Search & Priority Filter -->
+                    <div class="flex items-center gap-2.5 w-full">
+                        <div class="relative flex-1">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <path stroke-linecap="round" d="M21 21l-4.35-4.35"></path>
+                            </svg>
+                            <input id="searchInput" type="text" placeholder="Vazifalar va eslatmalarni qidirish... (/)" class="w-full pl-9 pr-8 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all placeholder:text-slate-400">
+                            <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                            </button>
+                        </div>
+
+                        <!-- Priority Filter Dropdown -->
+                        <select id="priorityFilterSelect" onchange="setPriorityFilter(this.value)" aria-label="Filter by Priority" class="py-2 px-3 text-sm bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-700 dark:text-slate-200 font-medium cursor-pointer shrink-0">
+                            <option value="all">Barcha muhimlik</option>
+                            <option value="high">🔴 Yuqori</option>
+                            <option value="medium">🟡 O'rta</option>
+                            <option value="low">🟢 Past</option>
+                        </select>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Workspace Content Container -->
+            <div class="flex-1 px-4 sm:px-8 py-6 max-w-4xl w-full mx-auto space-y-6">
+
+                <!-- QUICK ADD TASK COMPOSER (Todoist-inspired) -->
+                <section class="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-card focus-within:ring-2 focus-within:ring-blue-500/25 focus-within:border-blue-500/60 transition-all p-3.5 sm:p-4">
+                    <form id="quickAddForm" onsubmit="handleQuickAdd(event)" class="space-y-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-5 h-5 rounded-md border-2 border-dashed border-slate-300 dark:border-slate-600 shrink-0"></div>
+                            <input id="quickTaskTitle" type="text" required placeholder="Yangi vazifa qo'shing... ('N' bosing, 'Enter' bilan saqlang)" class="w-full bg-transparent text-sm sm:text-base font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none">
+                        </div>
+
+                        <!-- Quick Metadata Toolbar -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <!-- Category Selector -->
+                                <select id="quickCategory" class="text-xs font-medium bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none cursor-pointer transition-colors">
+                                    <option value="Work">💼 Ish</option>
+                                    <option value="Personal">🏡 Shaxsiy</option>
+                                    <option value="Study">📚 O'qish</option>
+                                    <option value="Health">🌿 Salomatlik</option>
+                                    <option value="Finance">💳 Moliya</option>
+                                </select>
+
+                                <!-- Priority Selector -->
+                                <select id="quickPriority" class="text-xs font-medium bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none cursor-pointer transition-colors">
+                                    <option value="medium">🟡 O'rta muhimlik</option>
+                                    <option value="high">🔴 Yuqori muhimlik</option>
+                                    <option value="low">🟢 Past muhimlik</option>
+                                </select>
+
+                                <!-- Due Date -->
+                                <input id="quickDueDate" type="date" title="Due Date" class="text-xs font-medium bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none cursor-pointer transition-colors">
+
+                                <!-- Optional Due Time -->
+                                <input id="quickDueTime" type="time" title="Reminder Time (Optional)" class="text-xs font-medium bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none cursor-pointer transition-colors">
+                            </div>
+
+                            <button type="submit" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold px-4 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                                <span id="btnAddTaskText">Qo'shish</span>
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Active Filter Pills & View Title -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <h2 id="currentViewHeading" class="text-base font-bold text-slate-800 dark:text-slate-100">Barchasi</h2>
+                        <span id="filteredCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">0</span>
+                    </div>
+
+                    <div id="activeFilterChips" class="flex flex-wrap items-center gap-1.5">
+                        <!-- Dynamic filter chips rendered here -->
+                    </div>
+                </div>
+
+                <!-- TASK LIST CONTAINER -->
+                <div id="taskListContainer" class="space-y-2.5 pb-16">
+                    <!-- Task cards rendered dynamically -->
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- TASK DETAIL & EDIT MODAL (Things 3 Inspired) -->
+    <div id="taskModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white dark:bg-[#111827] w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-elevated overflow-hidden transform transition-all max-h-[90vh] flex flex-col">
+            
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="modalHeaderTitle" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Vazifa tafsilotlari</span>
+                </div>
+                <button onclick="closeTaskModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 overflow-y-auto space-y-4 flex-1">
+                <input type="hidden" id="editTaskId">
+
+                <!-- Title -->
+                <div>
+                    <label id="lblEditTitle" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Vazifa nomi</label>
+                    <input id="editTaskTitle" type="text" class="w-full text-base font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                </div>
+
+                <!-- Grid: Category, Priority, Date, Time -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label id="lblEditCategory" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Kategoriya</label>
+                        <select id="editTaskCategory" class="w-full text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500">
+                            <option value="Work">💼 Ish</option>
+                            <option value="Personal">🏡 Shaxsiy</option>
+                            <option value="Study">📚 O'qish</option>
+                            <option value="Health">🌿 Salomatlik</option>
+                            <option value="Finance">💳 Moliya</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label id="lblEditPriority" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Muhimlik darajasi</label>
+                        <select id="editTaskPriority" class="w-full text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500">
+                            <option value="high">🔴 Yuqori</option>
+                            <option value="medium">🟡 O'rta</option>
+                            <option value="low">🟢 Past</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label id="lblEditDate" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Muddat sanasi</label>
+                        <input id="editTaskDueDate" type="date" class="w-full text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label id="lblEditTime" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Eslatma vaqti</label>
+                        <input id="editTaskDueTime" type="time" class="w-full text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <!-- Notes -->
+                <div>
+                    <label id="lblEditNotes" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Eslatmalar</label>
+                    <textarea id="editTaskNotes" rows="3" placeholder="Qo'shimcha izoh, havola yoki eslatma yozing..." class="w-full text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 resize-none"></textarea>
+                </div>
+
+                <!-- Interactive Subtasks Checklist -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label id="lblEditSubtasks" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Ichki vazifalar (Subtasks)</label>
+                        <span id="modalSubtaskProgress" class="text-[11px] font-medium text-slate-400">0/0</span>
+                    </div>
+                    
+                    <div id="modalSubtaskList" class="space-y-1.5 mb-2.5">
+                        <!-- Rendered inside modal -->
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <input id="newSubtaskInput" type="text" placeholder="Qadam qo'shish..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addModalSubtask();}" class="flex-1 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500">
+                        <button id="btnAddSubtaskModal" type="button" onclick="addModalSubtask()" class="px-3 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition-colors">
+                            Qo'shish
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-900/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <button id="btnDeleteModal" type="button" onclick="deleteTaskFromModal()" class="text-xs font-semibold text-rose-500 hover:text-rose-600 px-3 py-2 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+                    O'chirish
+                </button>
+                <div class="flex items-center gap-2">
+                    <button id="btnCancelModal" type="button" onclick="closeTaskModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-xl transition-colors">
+                        Bekor qilish
+                    </button>
+                    <button id="btnSaveModal" type="button" onclick="saveTaskEdits()" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition-colors">
+                        Saqlash
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- UNDO TOAST NOTIFICATION -->
+    <div id="undoToast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-3 bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-elevated border border-slate-700/80 text-sm">
+        <span id="toastMessage">Vazifa o'chirildi</span>
+        <button id="toastUndoBtn" onclick="undoDelete()" class="hidden text-blue-400 hover:text-blue-300 font-semibold text-xs uppercase tracking-wider px-2 py-1 rounded-lg hover:bg-white/10 transition-colors">
+            Bekor qilish
+        </button>
+    </div>
+
+    <!-- APPLICATION LOGIC -->
+    <script>
+        /**
+         * Clarity — Trilingual Personal Daily Planner (UZ / EN / RU)
+         * Modular Vanilla JS State, Localization & UI Controller
+         */
+
+        // Complete Trilingual Dictionary
+        const I18N = {
+            uz: {
+                greetings: { morning: 'Xayrli tong', afternoon: 'Xayrli kun', evening: 'Xayrli kech' },
+                weekdays: ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'],
+                months: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'],
+                formatHeaderDate: (weekday, day, month) => `${weekday}, ${day}-${month}`,
+                formatShortDate: (day, month) => `${day}-${month}`,
+                dailyProgress: 'Kunlik natija',
+                progressSummary: (done, total) => `${done} / ${total} bajarildi`,
+                statActive: 'Faol',
+                statHigh: 'Muhim',
+                statOverdue: 'Kechikkan',
+                viewsSection: "Bo'limlar",
+                categoriesSection: 'Kategoriyalar',
+                clearCat: 'Tozalash',
+                shortcutAdd: "Tez qo'shish:",
+                shortcutSearch: 'Qidirish:',
+                clearDone: "Bajarilganlarni o'chirish",
+                resetDemo: 'Namuna',
+                resetDemoTitle: 'Namuna vazifalarni tiklash',
+                themeToggleTitle: "Mavzuni o'zgartirish",
+                searchPlaceholder: 'Vazifalar va eslatmalarni qidirish... (/)',
+                quickAddPlaceholder: "Yangi vazifa qo'shing... ('N' bosing, 'Enter' bilan saqlang)",
+                quickDueDateTitle: 'Muddat sanasi',
+                quickDueTimeTitle: 'Eslatma vaqti (ixtiyoriy)',
+                addTaskBtn: "Qo'shish",
+                statuses: {
+                    all: 'Barchasi',
+                    active: 'Faol',
+                    overdue: "Muddati o'tgan",
+                    completed: 'Bajarilgan'
+                },
+                categories: {
+                    Work: 'Ish',
+                    Personal: 'Shaxsiy',
+                    Study: "O'qish",
+                    Health: 'Salomatlik',
+                    Finance: 'Moliya'
+                },
+                priorities: {
+                    all: 'Barcha muhimlik',
+                    high: 'Yuqori',
+                    medium: "O'rta",
+                    low: 'Past',
+                    highFull: 'Yuqori muhimlik',
+                    mediumFull: "O'rta muhimlik",
+                    lowFull: 'Past muhimlik'
+                },
+                smartDates: {
+                    today: 'Bugun',
+                    tomorrow: 'Ertaga',
+                    yesterday: 'Kecha',
+                    overduePrefix: "Muddati o'tgan"
+                },
+                filterChipCategory: 'Kategoriya',
+                filterChipPriority: 'Muhimlik',
+                emptyTitle: 'Hozircha vazifalar yo‘q',
+                emptyFiltered: "Joriy filtrlarga mos vazifa topilmadi. Qidiruvni tozalang yoki boshqa bo'limga o'ting.",
+                emptyDefault: "Rejangiz bo'sh! Kuningizni rejalashtirish uchun yuqoridan yangi vazifa qo'shing.",
+                expandTooltip: 'Tafsilotlarni ochish/yopish',
+                editTooltip: 'Tahrirlash',
+                deleteTooltip: "O'chirish",
+                notesTooltip: "Eslatmalarni ko'rish",
+                modalHeader: 'Vazifa tafsilotlari',
+                lblEditTitle: 'Vazifa nomi',
+                lblEditCategory: 'Kategoriya',
+                lblEditPriority: 'Muhimlik darajasi',
+                lblEditDate: 'Muddat sanasi',
+                lblEditTime: 'Eslatma vaqti',
+                lblEditNotes: 'Eslatmalar',
+                notesPlaceholder: "Qo'shimcha izoh, havola yoki eslatma yozing...",
+                lblEditSubtasks: 'Ichki vazifalar (Subtasks)',
+                noSubtasksHint: "Hali ichki vazifalar yo'q. Vazifani kichik qadamlarga bo'ling.",
+                newSubtaskPlaceholder: "Qadam qo'shish...",
+                addSubtaskBtn: "Qo'shish",
+                deleteBtn: "O'chirish",
+                cancelBtn: 'Bekor qilish',
+                saveBtn: 'Saqlash',
+                toastAdded: "Vazifa qo'shildi",
+                toastDeleted: (title) => `"${title}" o'chirildi`,
+                toastUndo: 'Bekor qilish'
+            },
+            en: {
+                greetings: { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' },
+                weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+                months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                formatHeaderDate: (weekday, day, month) => `${weekday}, ${month} ${day}`,
+                formatShortDate: (day, month) => `${month} ${day}`,
+                dailyProgress: 'Daily Progress',
+                progressSummary: (done, total) => `${done} of ${total} completed`,
+                statActive: 'Active',
+                statHigh: 'High Prio',
+                statOverdue: 'Overdue',
+                viewsSection: 'Views',
+                categoriesSection: 'Categories',
+                clearCat: 'Reset',
+                shortcutAdd: 'Quick Add:',
+                shortcutSearch: 'Search:',
+                clearDone: 'Clear Done',
+                resetDemo: 'Reset Demo',
+                resetDemoTitle: 'Restore sample tasks',
+                themeToggleTitle: 'Toggle Theme',
+                searchPlaceholder: 'Search tasks, notes... (/)',
+                quickAddPlaceholder: "Add a new task... (Press 'N' anywhere, 'Enter' to save)",
+                quickDueDateTitle: 'Due Date',
+                quickDueTimeTitle: 'Reminder Time (Optional)',
+                addTaskBtn: 'Add Task',
+                statuses: {
+                    all: 'All',
+                    active: 'Active',
+                    overdue: 'Overdue',
+                    completed: 'Completed'
+                },
+                categories: {
+                    Work: 'Work',
+                    Personal: 'Personal',
+                    Study: 'Study',
+                    Health: 'Health',
+                    Finance: 'Finance'
+                },
+                priorities: {
+                    all: 'All Priorities',
+                    high: 'High',
+                    medium: 'Medium',
+                    low: 'Low',
+                    highFull: 'High Priority',
+                    mediumFull: 'Medium Priority',
+                    lowFull: 'Low Priority'
+                },
+                smartDates: {
+                    today: 'Today',
+                    tomorrow: 'Tomorrow',
+                    yesterday: 'Yesterday',
+                    overduePrefix: 'Overdue'
+                },
+                filterChipCategory: 'Category',
+                filterChipPriority: 'Priority',
+                emptyTitle: 'Nothing here right now',
+                emptyFiltered: 'No tasks match your current filters. Try clearing your search or switching views.',
+                emptyDefault: 'Your schedule is clear! Add a new task above to plan your day.',
+                expandTooltip: 'Expand or collapse details',
+                editTooltip: 'Edit Task',
+                deleteTooltip: 'Delete Task',
+                notesTooltip: 'View Notes',
+                modalHeader: 'Task Details',
+                lblEditTitle: 'Task Title',
+                lblEditCategory: 'Category',
+                lblEditPriority: 'Priority',
+                lblEditDate: 'Due Date',
+                lblEditTime: 'Reminder Time',
+                lblEditNotes: 'Notes',
+                notesPlaceholder: 'Add context, links, or markdown-style notes...',
+                lblEditSubtasks: 'Checklist Subtasks',
+                noSubtasksHint: 'No subtasks yet. Break this task into smaller steps below.',
+                newSubtaskPlaceholder: 'Add a subtask step...',
+                addSubtaskBtn: 'Add',
+                deleteBtn: 'Delete Task',
+                cancelBtn: 'Cancel',
+                saveBtn: 'Save Changes',
+                toastAdded: 'Task added',
+                toastDeleted: (title) => `Deleted "${title}"`,
+                toastUndo: 'Undo'
+            },
+            ru: {
+                greetings: { morning: 'Доброе утро', afternoon: 'Добрый день', evening: 'Добрый вечер' },
+                weekdays: ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'],
+                months: ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'],
+                formatHeaderDate: (weekday, day, month) => `${weekday}, ${day} ${month}`,
+                formatShortDate: (day, month) => `${day} ${month}`,
+                dailyProgress: 'Прогресс дня',
+                progressSummary: (done, total) => `${done} из ${total} выполнено`,
+                statActive: 'Активные',
+                statHigh: 'Важные',
+                statOverdue: 'Просрочено',
+                viewsSection: 'Разделы',
+                categoriesSection: 'Категории',
+                clearCat: 'Сброс',
+                shortcutAdd: 'Быстро:',
+                shortcutSearch: 'Поиск:',
+                clearDone: 'Очистить готовые',
+                resetDemo: 'Демо',
+                resetDemoTitle: 'Восстановить демо-задачи',
+                themeToggleTitle: 'Сменить тему',
+                searchPlaceholder: 'Поиск задач и заметок... (/)',
+                quickAddPlaceholder: "Новая задача... (Нажмите 'N', затем 'Enter' для сохранения)",
+                quickDueDateTitle: 'Срок выполнения',
+                quickDueTimeTitle: 'Время напоминания (необязательно)',
+                addTaskBtn: 'Добавить',
+                statuses: {
+                    all: 'Все',
+                    active: 'Активные',
+                    overdue: 'Просрочено',
+                    completed: 'Выполненные'
+                },
+                categories: {
+                    Work: 'Работа',
+                    Personal: 'Личное',
+                    Study: 'Учёба',
+                    Health: 'Здоровье',
+                    Finance: 'Финансы'
+                },
+                priorities: {
+                    all: 'Все приоритеты',
+                    high: 'Высокий',
+                    medium: 'Средний',
+                    low: 'Низкий',
+                    highFull: 'Высокий приоритет',
+                    mediumFull: 'Средний приоритет',
+                    lowFull: 'Низкий приоритет'
+                },
+                smartDates: {
+                    today: 'Сегодня',
+                    tomorrow: 'Завтра',
+                    yesterday: 'Вчера',
+                    overduePrefix: 'Просрочено'
+                },
+                filterChipCategory: 'Категория',
+                filterChipPriority: 'Приоритет',
+                emptyTitle: 'Здесь пока пусто',
+                emptyFiltered: 'Нет задач, подходящих под выбранные фильтры. Очистите поиск или выберите другой раздел.',
+                emptyDefault: 'Список задач пуст! Добавьте новую задачу выше, чтобы спланировать день.',
+                expandTooltip: 'Показать или скрыть детали',
+                editTooltip: 'Редактировать',
+                deleteTooltip: 'Удалить',
+                notesTooltip: 'Показать заметки',
+                modalHeader: 'Детали задачи',
+                lblEditTitle: 'Название задачи',
+                lblEditCategory: 'Категория',
+                lblEditPriority: 'Приоритет',
+                lblEditDate: 'Дата выполнения',
+                lblEditTime: 'Время напоминания',
+                lblEditNotes: 'Заметки',
+                notesPlaceholder: 'Добавьте контекст, ссылки или заметки...',
+                lblEditSubtasks: 'Подзадачи (Чек-лист)',
+                noSubtasksHint: 'Подзадач пока нет. Разбейте задачу на небольшие шаги ниже.',
+                newSubtaskPlaceholder: 'Добавить шаг...',
+                addSubtaskBtn: 'Добавить',
+                deleteBtn: 'Удалить задачу',
+                cancelBtn: 'Отмена',
+                saveBtn: 'Сохранить',
+                toastAdded: 'Задача добавлена',
+                toastDeleted: (title) => `Удалено: «${title}»`,
+                toastUndo: 'Отменить'
+            }
+        };
+
+        // Category Metadata Configuration
+        const CATEGORIES = {
+            Work:     { emoji: '💼', badge: 'bg-blue-50 text-blue-700 border-blue-200/70 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60', dot: 'bg-blue-500' },
+            Personal: { emoji: '🏡', badge: 'bg-purple-50 text-purple-700 border-purple-200/70 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/60', dot: 'bg-purple-500' },
+            Study:    { emoji: '📚', badge: 'bg-amber-50 text-amber-700 border-amber-200/70 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60', dot: 'bg-amber-500' },
+            Health:   { emoji: '🌿', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60', dot: 'bg-emerald-500' },
+            Finance:  { emoji: '💳', badge: 'bg-cyan-50 text-cyan-700 border-cyan-200/70 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800/60', dot: 'bg-cyan-500' }
+        };
+
+        const PRIORITY_META = {
+            high:   { flag: 'text-rose-500',    dot: 'bg-rose-500' },
+            medium: { flag: 'text-amber-500',   dot: 'bg-amber-500' },
+            low:    { flag: 'text-emerald-500', dot: 'bg-emerald-500' }
+        };
+
+        // Storage Keys
+        const STORAGE_KEYS = {
+            TASKS: 'clarity_planner_tasks_v1',
+            THEME: 'clarity_planner_theme_v1',
+            FILTERS: 'clarity_planner_filters_v1',
+            LANG: 'clarity_planner_lang'
+        };
+
+        // Application State
+        let state = {
+            lang: 'uz',             // 'uz' | 'en' | 'ru'
+            tasks: [],
+            filters: {
+                status: 'all',      // 'all' | 'active' | 'completed' | 'overdue'
+                category: 'all',    // 'all' | 'Work' | 'Personal' | ...
+                priority: 'all',    // 'all' | 'high' | 'medium' | 'low'
+                search: ''
+            },
+            expandedTaskIds: new Set(),
+            editingSubtasks: [],
+            lastDeletedTask: null,
+            toastTimeout: null
+        };
+
+        // Helper to get active dictionary
+        function t() {
+            return I18N[state.lang] || I18N.uz;
+        }
+
+        // Date Utility Helpers
+        function getTodayISO(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function isTaskOverdue(task) {
+            if (task.completed || !task.dueDate) return false;
+            const now = new Date();
+            const todayStr = getTodayISO(0);
+
+            if (task.dueDate < todayStr) return true;
+            if (task.dueDate === todayStr && task.dueTime) {
+                const [hours, minutes] = task.dueTime.split(':').map(Number);
+                const dueDateTime = new Date();
+                dueDateTime.setHours(hours, minutes, 0, 0);
+                return now > dueDateTime;
+            }
+            return false;
+        }
+
+        function formatSmartDate(dueDate, dueTime) {
+            if (!dueDate) return null;
+            const dict = t();
+            const today = getTodayISO(0);
+            const tomorrow = getTodayISO(1);
+            const yesterday = getTodayISO(-1);
+
+            let label = '';
+            if (dueDate === today) label = dict.smartDates.today;
+            else if (dueDate === tomorrow) label = dict.smartDates.tomorrow;
+            else if (dueDate === yesterday) label = dict.smartDates.yesterday;
+            else {
+                const [y, m, d] = dueDate.split('-').map(Number);
+                const monthName = dict.months[m - 1] || '';
+                label = dict.formatShortDate(d, monthName);
+            }
+
+            if (dueTime) {
+                label += ` · ${dueTime}`;
+            }
+
+            return label;
+        }
+
+        // Seed Realistic Initial Tasks Localized by Active Language
+        function getSeedTasks(lang = state.lang) {
+            const today = getTodayISO(0);
+            const tomorrow = getTodayISO(1);
+            const yesterday = getTodayISO(-1);
+
+            const seeds = {
+                uz: [
+                    {
+                        id: 'task-' + Date.now() + '-1',
+                        title: 'Q4 mahsulot yo‘l xaritasini yakunlash va sprint topshiriqlari',
+                        category: 'Work',
+                        priority: 'high',
+                        dueDate: today,
+                        dueTime: '17:30',
+                        completed: false,
+                        notes: 'Juma kungi uchrashuvdan oldin dizayn va dasturlash bosqichlarini muvofiqlashtirish.',
+                        subtasks: [
+                            { id: 'st-1', text: 'Backend API tezkorlik ko‘rsatkichlarini tekshirish', done: true },
+                            { id: 'st-2', text: 'QA jamoasi bilan mobil reliz ro‘yxatini tasdiqlash', done: true },
+                            { id: 'st-3', text: 'Taqdimot faylini jamoa chatiga yuborish', done: false }
+                        ],
+                        createdAt: Date.now() - 3600000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-2',
+                        title: 'Kechki 5 km yugurish va yengil cho‘zilish mashqlari',
+                        category: 'Health',
+                        priority: 'medium',
+                        dueDate: today,
+                        dueTime: '19:00',
+                        completed: false,
+                        notes: 'Mashg‘ulotdan 30 daqiqa oldin suv ichishni unutmaslik.',
+                        subtasks: [
+                            { id: 'st-4', text: '10 daqiqalik qizish mashqlari', done: false },
+                            { id: 'st-5', text: '5 km ochiq havoda yugurish', done: false }
+                        ],
+                        createdAt: Date.now() - 7200000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-3',
+                        title: 'Oylik xarajatlar hisoboti va cheklarni topshirish',
+                        category: 'Finance',
+                        priority: 'high',
+                        dueDate: yesterday,
+                        dueTime: '',
+                        completed: false,
+                        notes: 'Dasturiy obuna hisob-fakturalari va xizmat safari cheklarini ilova qilish.',
+                        subtasks: [],
+                        createdAt: Date.now() - 86400000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-4',
+                        title: 'System Design: Taqsimlangan keshlash (Distributed Caching) bo‘limi',
+                        category: 'Study',
+                        priority: 'medium',
+                        dueDate: tomorrow,
+                        dueTime: '10:00',
+                        completed: false,
+                        notes: 'Write-Through va Write-Back strategiyalari hamda Redis siyosatlarini o‘rganish.',
+                        subtasks: [
+                            { id: 'st-6', text: 'Bob konspektini o‘qish va chizmalarni tahlil qilish', done: true },
+                            { id: 'st-7', text: '2 ta amaliy arxitektura masalasini yechish', done: false }
+                        ],
+                        createdAt: Date.now() - 10800000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-5',
+                        title: 'Ertalabki elektron pochtani tartiblash va kunlik reja',
+                        category: 'Personal',
+                        priority: 'low',
+                        dueDate: today,
+                        dueTime: '09:00',
+                        completed: true,
+                        notes: 'Muhim xatlarga javob berildi va asosiy ish vaqti belgilandi.',
+                        subtasks: [],
+                        createdAt: Date.now() - 18000000
+                    }
+                ],
+                en: [
+                    {
+                        id: 'task-' + Date.now() + '-1',
+                        title: 'Finalize Q4 product roadmap & sprint deliverables',
+                        category: 'Work',
+                        priority: 'high',
+                        dueDate: today,
+                        dueTime: '17:30',
+                        completed: false,
+                        notes: 'Align engineering milestones with design handoff before Friday sync.',
+                        subtasks: [
+                            { id: 'st-1', text: 'Review backend API latency benchmarks', done: true },
+                            { id: 'st-2', text: 'Confirm mobile release checklist with QA', done: true },
+                            { id: 'st-3', text: 'Share executive summary deck in Slack', done: false }
+                        ],
+                        createdAt: Date.now() - 3600000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-2',
+                        title: 'Evening 5km tempo run & mobility stretch',
+                        category: 'Health',
+                        priority: 'medium',
+                        dueDate: today,
+                        dueTime: '19:00',
+                        completed: false,
+                        notes: 'Keep heart rate in Zone 3. Hydrate 30 mins beforehand.',
+                        subtasks: [
+                            { id: 'st-4', text: '10-minute dynamic warm-up', done: false },
+                            { id: 'st-5', text: '5km outdoor run', done: false }
+                        ],
+                        createdAt: Date.now() - 7200000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-3',
+                        title: 'Submit monthly expense report & tax receipts',
+                        category: 'Finance',
+                        priority: 'high',
+                        dueDate: yesterday,
+                        dueTime: '',
+                        completed: false,
+                        notes: 'Include software subscription invoices and travel receipts.',
+                        subtasks: [],
+                        createdAt: Date.now() - 86400000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-4',
+                        title: 'Complete System Design chapter on Distributed Caching',
+                        category: 'Study',
+                        priority: 'medium',
+                        dueDate: tomorrow,
+                        dueTime: '10:00',
+                        completed: false,
+                        notes: 'Focus on cache invalidation strategies (Write-Through vs Write-Back) and Redis policies.',
+                        subtasks: [
+                            { id: 'st-6', text: 'Read chapter notes & summarize diagrams', done: true },
+                            { id: 'st-7', text: 'Solve 2 practice architecture prompts', done: false }
+                        ],
+                        createdAt: Date.now() - 10800000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-5',
+                        title: 'Morning inbox zero & daily priority triage',
+                        category: 'Personal',
+                        priority: 'low',
+                        dueDate: today,
+                        dueTime: '09:00',
+                        completed: true,
+                        notes: 'Archived newsletters and scheduled deep-work blocks.',
+                        subtasks: [],
+                        createdAt: Date.now() - 18000000
+                    }
+                ],
+                ru: [
+                    {
+                        id: 'task-' + Date.now() + '-1',
+                        title: 'Финализировать дорожную карту продукта на Q4 и задачи спринта',
+                        category: 'Work',
+                        priority: 'high',
+                        dueDate: today,
+                        dueTime: '17:30',
+                        completed: false,
+                        notes: 'Согласовать этапы разработки и дизайна перед пятничной встречей.',
+                        subtasks: [
+                            { id: 'st-1', text: 'Проверить показатели задержки Backend API', done: true },
+                            { id: 'st-2', text: 'Утвердить чек-лист мобильного релиза с QA', done: true },
+                            { id: 'st-3', text: 'Отправить итоговую презентацию в командный чат', done: false }
+                        ],
+                        createdAt: Date.now() - 3600000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-2',
+                        title: 'Вечерняя пробежка 5 км и разминка на мобильность',
+                        category: 'Health',
+                        priority: 'medium',
+                        dueDate: today,
+                        dueTime: '19:00',
+                        completed: false,
+                        notes: 'Держать пульс в 3-й зоне. Выпить воды за 30 минут до старта.',
+                        subtasks: [
+                            { id: 'st-4', text: '10-минутная динамическая разминка', done: false },
+                            { id: 'st-5', text: 'Пробежка 5 км на свежем воздухе', done: false }
+                        ],
+                        createdAt: Date.now() - 7200000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-3',
+                        title: 'Отправить ежемесячный отчёт о расходах и чеки',
+                        category: 'Finance',
+                        priority: 'high',
+                        dueDate: yesterday,
+                        dueTime: '',
+                        completed: false,
+                        notes: 'Приложить счета за подписки на сервисы и командировочные чеки.',
+                        subtasks: [],
+                        createdAt: Date.now() - 86400000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-4',
+                        title: 'Изучить главу System Design о распределённом кэшировании',
+                        category: 'Study',
+                        priority: 'medium',
+                        dueDate: tomorrow,
+                        dueTime: '10:00',
+                        completed: false,
+                        notes: 'Разобрать стратегии инвалидации кэша (Write-Through и Write-Back) и политики Redis.',
+                        subtasks: [
+                            { id: 'st-6', text: 'Прочитать конспект главы и разобрать схемы', done: true },
+                            { id: 'st-7', text: 'Решить 2 практические архитектурные задачи', done: false }
+                        ],
+                        createdAt: Date.now() - 10800000
+                    },
+                    {
+                        id: 'task-' + Date.now() + '-5',
+                        title: 'Утренний разбор почты и расстановка приоритетов дня',
+                        category: 'Personal',
+                        priority: 'low',
+                        dueDate: today,
+                        dueTime: '09:00',
+                        completed: true,
+                        notes: 'Архивированы рассылки и выделены блоки для глубокой работы.',
+                        subtasks: [],
+                        createdAt: Date.now() - 18000000
+                    }
+                ]
+            };
+
+            return seeds[lang] || seeds.uz;
+        }
+
+        // Persistence Layer
+        function loadState() {
+            try {
+                // Language (Default to 'uz')
+                const savedLang = localStorage.getItem(STORAGE_KEYS.LANG);
+                if (savedLang && I18N[savedLang]) {
+                    state.lang = savedLang;
+                } else {
+                    state.lang = 'uz';
+                    localStorage.setItem(STORAGE_KEYS.LANG, state.lang);
+                }
+                document.documentElement.lang = state.lang;
+
+                // Theme
+                const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
+                if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+
+                // Filters
+                const savedFilters = localStorage.getItem(STORAGE_KEYS.FILTERS);
+                if (savedFilters) {
+                    const parsed = JSON.parse(savedFilters);
+                    state.filters = { ...state.filters, ...parsed, search: '' };
+                }
+
+                // Tasks
+                const rawTasks = localStorage.getItem(STORAGE_KEYS.TASKS);
+                if (rawTasks !== null) {
+                    state.tasks = JSON.parse(rawTasks);
+                } else {
+                    state.tasks = getSeedTasks(state.lang);
+                    saveTasks();
+                }
+            } catch (err) {
+                console.error('Failed to load state from localStorage:', err);
+                state.tasks = getSeedTasks(state.lang);
+            }
+        }
+
+        function saveTasks() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(state.tasks));
+            } catch (err) {
+                console.error('Failed to save tasks:', err);
+            }
+        }
+
+        function saveFilters() {
+            try {
+                const { status, category, priority } = state.filters;
+                localStorage.setItem(STORAGE_KEYS.FILTERS, JSON.stringify({ status, category, priority }));
+            } catch (err) {
+                console.error('Failed to save filters:', err);
+            }
+        }
+
+        // Language Switcher Controller
+        function setLanguage(lang) {
+            if (!I18N[lang]) return;
+            state.lang = lang;
+            document.documentElement.lang = lang;
+            try {
+                localStorage.setItem(STORAGE_KEYS.LANG, lang);
+            } catch (err) {
+                console.error('Failed to save language:', err);
+            }
+            applyTranslations();
+            renderAll();
+        }
+
+        function applyTranslations() {
+            const dict = t();
+
+            // Update active state on UZ | EN | RU segmented buttons
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                const isSelected = btn.dataset.lang === state.lang;
+                if (isSelected) {
+                    btn.className = 'lang-btn px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs transition-all cursor-pointer';
+                } else {
+                    btn.className = 'lang-btn px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-all cursor-pointer';
+                }
+            });
+
+            // Header Greeting & Localized Date
+            const now = new Date();
+            const hour = now.getHours();
+            let greeting = dict.greetings.evening;
+            if (hour < 12) greeting = dict.greetings.morning;
+            else if (hour < 18) greeting = dict.greetings.afternoon;
+
+            document.getElementById('greetingHeading').textContent = greeting;
+            const weekdayName = dict.weekdays[now.getDay()];
+            const monthName = dict.months[now.getMonth()];
+            document.getElementById('currentDateDisplay').textContent = dict.formatHeaderDate(weekdayName, now.getDate(), monthName);
+
+            // Sidebar Labels & Navigation
+            document.getElementById('lblDailyProgress').textContent = dict.dailyProgress;
+            document.getElementById('lblStatActive').textContent = dict.statActive;
+            document.getElementById('lblStatHigh').textContent = dict.statHigh;
+            document.getElementById('lblStatOverdue').textContent = dict.statOverdue;
+            document.getElementById('lblViewsSection').textContent = dict.viewsSection;
+            document.getElementById('lblCategoriesSection').textContent = dict.categoriesSection;
+            document.getElementById('clearCatBtn').textContent = dict.clearCat;
+
+            document.getElementById('navAllText').textContent = dict.statuses.all;
+            document.getElementById('navActiveText').textContent = dict.statuses.active;
+            document.getElementById('navOverdueText').textContent = dict.statuses.overdue;
+            document.getElementById('navCompletedText').textContent = dict.statuses.completed;
+
+            document.getElementById('lblShortcutAdd').textContent = dict.shortcutAdd;
+            document.getElementById('lblShortcutSearch').textContent = dict.shortcutSearch;
+            document.getElementById('btnClearDone').textContent = dict.clearDone;
+            document.getElementById('btnResetDemo').textContent = dict.resetDemo;
+            document.getElementById('btnResetDemo').title = dict.resetDemoTitle;
+            document.getElementById('themeToggleBtn').title = dict.themeToggleTitle;
+
+            // Search & Priority Filter Dropdown
+            document.getElementById('searchInput').placeholder = dict.searchPlaceholder;
+            const prioFilterEl = document.getElementById('priorityFilterSelect');
+            const currentPrioFilter = state.filters.priority;
+            prioFilterEl.innerHTML = `
+                <option value="all">${dict.priorities.all}</option>
+                <option value="high">🔴 ${dict.priorities.high}</option>
+                <option value="medium">🟡 ${dict.priorities.medium}</option>
+                <option value="low">🟢 ${dict.priorities.low}</option>
+            `;
+            prioFilterEl.value = currentPrioFilter;
+
+            // Quick Add Composer
+            document.getElementById('quickTaskTitle').placeholder = dict.quickAddPlaceholder;
+            document.getElementById('quickDueDate').title = dict.quickDueDateTitle;
+            document.getElementById('quickDueTime').title = dict.quickDueTimeTitle;
+            document.getElementById('btnAddTaskText').textContent = dict.addTaskBtn;
+
+            const quickCatEl = document.getElementById('quickCategory');
+            const savedQuickCat = quickCatEl.value || 'Work';
+            quickCatEl.innerHTML = Object.entries(CATEGORIES).map(([key, meta]) =>
+                `<option value="${key}">${meta.emoji} ${dict.categories[key]}</option>`
+            ).join('');
+            quickCatEl.value = savedQuickCat;
+
+            const quickPrioEl = document.getElementById('quickPriority');
+            const savedQuickPrio = quickPrioEl.value || 'medium';
+            quickPrioEl.innerHTML = `
+                <option value="medium">🟡 ${dict.priorities.mediumFull}</option>
+                <option value="high">🔴 ${dict.priorities.highFull}</option>
+                <option value="low">🟢 ${dict.priorities.lowFull}</option>
+            `;
+            quickPrioEl.value = savedQuickPrio;
+
+            // Edit Modal Labels & Dropdowns
+            document.getElementById('modalHeaderTitle').textContent = dict.modalHeader;
+            document.getElementById('lblEditTitle').textContent = dict.lblEditTitle;
+            document.getElementById('lblEditCategory').textContent = dict.lblEditCategory;
+            document.getElementById('lblEditPriority').textContent = dict.lblEditPriority;
+            document.getElementById('lblEditDate').textContent = dict.lblEditDate;
+            document.getElementById('lblEditTime').textContent = dict.lblEditTime;
+            document.getElementById('lblEditNotes').textContent = dict.lblEditNotes;
+            document.getElementById('editTaskNotes').placeholder = dict.notesPlaceholder;
+            document.getElementById('lblEditSubtasks').textContent = dict.lblEditSubtasks;
+            document.getElementById('newSubtaskInput').placeholder = dict.newSubtaskPlaceholder;
+            document.getElementById('btnAddSubtaskModal').textContent = dict.addSubtaskBtn;
+            document.getElementById('btnDeleteModal').textContent = dict.deleteBtn;
+            document.getElementById('btnCancelModal').textContent = dict.cancelBtn;
+            document.getElementById('btnSaveModal').textContent = dict.saveBtn;
+            document.getElementById('toastUndoBtn').textContent = dict.toastUndo;
+
+            const editCatEl = document.getElementById('editTaskCategory');
+            const savedEditCat = editCatEl.value || 'Work';
+            editCatEl.innerHTML = Object.entries(CATEGORIES).map(([key, meta]) =>
+                `<option value="${key}">${meta.emoji} ${dict.categories[key]}</option>`
+            ).join('');
+            editCatEl.value = savedEditCat;
+
+            const editPrioEl = document.getElementById('editTaskPriority');
+            const savedEditPrio = editPrioEl.value || 'medium';
+            editPrioEl.innerHTML = `
+                <option value="high">🔴 ${dict.priorities.highFull}</option>
+                <option value="medium">🟡 ${dict.priorities.mediumFull}</option>
+                <option value="low">🟢 ${dict.priorities.lowFull}</option>
+            `;
+            editPrioEl.value = savedEditPrio;
+        }
+
+        // Theme Management
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+        }
+
+        // Header Default Date Setup
+        function initHeaderDate() {
+            document.getElementById('quickDueDate').value = getTodayISO(0);
+        }
+
+        // Mobile Sidebar Drawer
+        function toggleMobileSidebar(open) {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (open) {
+                sidebar.classList.remove('-translate-x-full');
+                backdrop.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+        }
+
+        // CRUD Operations
+        function handleQuickAdd(e) {
+            e.preventDefault();
+            const titleInput = document.getElementById('quickTaskTitle');
+            const title = titleInput.value.trim();
+            if (!title) return;
+
+            const newTask = {
+                id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                title,
+                category: document.getElementById('quickCategory').value,
+                priority: document.getElementById('quickPriority').value,
+                dueDate: document.getElementById('quickDueDate').value || '',
+                dueTime: document.getElementById('quickDueTime').value || '',
+                completed: false,
+                notes: '',
+                subtasks: [],
+                createdAt: Date.now()
+            };
+
+            state.tasks.unshift(newTask);
+            saveTasks();
+
+            // Reset input fields smoothly
+            titleInput.value = '';
+            document.getElementById('quickDueTime').value = '';
+            renderAll();
+            showToast(t().toastAdded, false);
+        }
+
+        function toggleTaskComplete(taskId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            task.completed = !task.completed;
+            saveTasks();
+            renderAll();
+        }
+
+        function toggleSubtaskInline(taskId, subtaskId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            const sub = task.subtasks.find(s => s.id === subtaskId);
+            if (!sub) return;
+            sub.done = !sub.done;
+            saveTasks();
+            renderAll();
+        }
+
+        function toggleTaskExpand(taskId) {
+            if (state.expandedTaskIds.has(taskId)) {
+                state.expandedTaskIds.delete(taskId);
+            } else {
+                state.expandedTaskIds.add(taskId);
+            }
+            renderTaskList();
+        }
+
+        function deleteTask(taskId) {
+            const idx = state.tasks.findIndex(t => t.id === taskId);
+            if (idx === -1) return;
+
+            const [removed] = state.tasks.splice(idx, 1);
+            state.lastDeletedTask = { task: removed, index: idx };
+            saveTasks();
+            renderAll();
+            const shortTitle = `${removed.title.slice(0, 28)}${removed.title.length > 28 ? '…' : ''}`;
+            showToast(t().toastDeleted(shortTitle), true);
+        }
+
+        function undoDelete() {
+            if (!state.lastDeletedTask) return;
+            const { task, index } = state.lastDeletedTask;
+            state.tasks.splice(Math.min(index, state.tasks.length), 0, task);
+            state.lastDeletedTask = null;
+            saveTasks();
+            renderAll();
+            hideToast();
+        }
+
+        function clearCompletedTasks() {
+            const hasCompleted = state.tasks.some(t => t.completed);
+            if (!hasCompleted) return;
+            state.tasks = state.tasks.filter(t => !t.completed);
+            saveTasks();
+            renderAll();
+        }
+
+        function resetDemoData() {
+            state.tasks = getSeedTasks(state.lang);
+            state.filters = { status: 'all', category: 'all', priority: 'all', search: '' };
+            document.getElementById('searchInput').value = '';
+            document.getElementById('clearSearchBtn').classList.add('hidden');
+            document.getElementById('priorityFilterSelect').value = 'all';
+            saveTasks();
+            saveFilters();
+            renderAll();
+        }
+
+        // Toast Notification Helpers
+        function showToast(message, canUndo = false) {
+            const toast = document.getElementById('undoToast');
+            const undoBtn = document.getElementById('toastUndoBtn');
+            document.getElementById('toastMessage').textContent = message;
+            undoBtn.classList.toggle('hidden', !canUndo);
+
+            toast.classList.remove('hidden');
+            toast.classList.add('flex', 'toast-active');
+
+            if (state.toastTimeout) clearTimeout(state.toastTimeout);
+            state.toastTimeout = setTimeout(() => {
+                hideToast();
+            }, 4500);
+        }
+
+        function hideToast() {
+            const toast = document.getElementById('undoToast');
+            toast.classList.add('hidden');
+            toast.classList.remove('flex', 'toast-active');
+        }
+
+        // Task Edit Modal Logic
+        function openTaskModal(taskId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            document.getElementById('editTaskId').value = task.id;
+            document.getElementById('editTaskTitle').value = task.title;
+            document.getElementById('editTaskCategory').value = task.category;
+            document.getElementById('editTaskPriority').value = task.priority;
+            document.getElementById('editTaskDueDate').value = task.dueDate || '';
+            document.getElementById('editTaskDueTime').value = task.dueTime || '';
+            document.getElementById('editTaskNotes').value = task.notes || '';
+            document.getElementById('newSubtaskInput').value = '';
+
+            // Deep copy subtasks for safe modal editing
+            state.editingSubtasks = task.subtasks.map(s => ({ ...s }));
+            renderModalSubtasks();
+
+            const modal = document.getElementById('taskModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTaskModal() {
+            const modal = document.getElementById('taskModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderModalSubtasks() {
+            const listEl = document.getElementById('modalSubtaskList');
+            const progressEl = document.getElementById('modalSubtaskProgress');
+
+            const doneCount = state.editingSubtasks.filter(s => s.done).length;
+            progressEl.textContent = `${doneCount}/${state.editingSubtasks.length}`;
+
+            if (state.editingSubtasks.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 italic py-1">${escapeHTML(t().noSubtasksHint)}</p>`;
+                return;
+            }
+
+            listEl.innerHTML = state.editingSubtasks.map((sub, idx) => `
+                <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                    <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+                        <input type="checkbox" ${sub.done ? 'checked' : ''} onchange="toggleModalSubtask(${idx})" class="custom-checkbox w-4 h-4 rounded">
+                        <span class="text-xs sm:text-sm truncate ${sub.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200'}">${escapeHTML(sub.text)}</span>
+                    </label>
+                    <button type="button" onclick="removeModalSubtask(${idx})" class="text-slate-400 hover:text-rose-500 p-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addModalSubtask() {
+            const input = document.getElementById('newSubtaskInput');
+            const text = input.value.trim();
+            if (!text) return;
+            state.editingSubtasks.push({
+                id: 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                text,
+                done: false
+            });
+            input.value = '';
+            renderModalSubtasks();
+        }
+
+        function toggleModalSubtask(index) {
+            if (state.editingSubtasks[index]) {
+                state.editingSubtasks[index].done = !state.editingSubtasks[index].done;
+                renderModalSubtasks();
+            }
+        }
+
+        function removeModalSubtask(index) {
+            state.editingSubtasks.splice(index, 1);
+            renderModalSubtasks();
+        }
+
+        function saveTaskEdits() {
+            const id = document.getElementById('editTaskId').value;
+            const task = state.tasks.find(t => t.id === id);
+            if (!task) return;
+
+            const newTitle = document.getElementById('editTaskTitle').value.trim();
+            if (!newTitle) return;
+
+            task.title = newTitle;
+            task.category = document.getElementById('editTaskCategory').value;
+            task.priority = document.getElementById('editTaskPriority').value;
+            task.dueDate = document.getElementById('editTaskDueDate').value;
+            task.dueTime = document.getElementById('editTaskDueTime').value;
+            task.notes = document.getElementById('editTaskNotes').value.trim();
+            task.subtasks = state.editingSubtasks;
+
+            saveTasks();
+            closeTaskModal();
+            renderAll();
+        }
+
+        function deleteTaskFromModal() {
+            const id = document.getElementById('editTaskId').value;
+            closeTaskModal();
+            deleteTask(id);
+        }
+
+        // Filtering & Search Controllers
+        function setStatusFilter(status) {
+            state.filters.status = status;
+            saveFilters();
+            renderAll();
+            toggleMobileSidebar(false);
+        }
+
+        function setCategoryFilter(category) {
+            state.filters.category = state.filters.category === category && category !== 'all' ? 'all' : category;
+            saveFilters();
+            renderAll();
+            toggleMobileSidebar(false);
+        }
+
+        function setPriorityFilter(priority) {
+            state.filters.priority = priority;
+            saveFilters();
+            renderAll();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('searchInput');
+            input.value = '';
+            state.filters.search = '';
+            document.getElementById('clearSearchBtn').classList.add('hidden');
+            renderTaskList();
+        }
+
+        function getFilteredTasks() {
+            const query = state.filters.search.toLowerCase().trim();
+            const dict = t();
+
+            return state.tasks.filter(task => {
+                // Status check
+                if (state.filters.status === 'active' && task.completed) return false;
+                if (state.filters.status === 'completed' && !task.completed) return false;
+                if (state.filters.status === 'overdue' && !isTaskOverdue(task)) return false;
+
+                // Category check
+                if (state.filters.category !== 'all' && task.category !== state.filters.category) return false;
+
+                // Priority check
+                if (state.filters.priority !== 'all' && task.priority !== state.filters.priority) return false;
+
+                // Search query check (title, notes, subtasks, localized & raw category)
+                if (query) {
+                    const inTitle = task.title.toLowerCase().includes(query);
+                    const inNotes = (task.notes || '').toLowerCase().includes(query);
+                    const localizedCat = (dict.categories[task.category] || task.category).toLowerCase();
+                    const inCat = task.category.toLowerCase().includes(query) || localizedCat.includes(query);
+                    const inSub = task.subtasks.some(s => s.text.toLowerCase().includes(query));
+                    if (!inTitle && !inNotes && !inCat && !inSub) return false;
+                }
+
+                return true;
+            }).sort((a, b) => {
+                // Incomplete tasks first, then overdue, then by priority weight, then newest
+                if (a.completed !== b.completed) return a.completed ? 1 : -1;
+                const aOver = isTaskOverdue(a);
+                const bOver = isTaskOverdue(b);
+                if (aOver !== bOver) return aOver ? -1 : 1;
+                const prioWeight = { high: 3, medium: 2, low: 1 };
+                if (prioWeight[b.priority] !== prioWeight[a.priority]) {
+                    return prioWeight[b.priority] - prioWeight[a.priority];
+                }
+                return b.createdAt - a.createdAt;
+            });
+        }
+
+        // Security Helper for Safe HTML Rendering
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // UI Rendering Pipeline
+        function renderDashboardStats() {
+            const total = state.tasks.length;
+            const completed = state.tasks.filter(t => t.completed).length;
+            const active = total - completed;
+            const overdue = state.tasks.filter(t => isTaskOverdue(t)).length;
+            const highPrio = state.tasks.filter(t => !t.completed && t.priority === 'high').length;
+
+            const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+            // Update Progress Ring & Linear Bar
+            const circumference = 2 * Math.PI * 20; // r=20 -> 125.66
+            const offset = circumference - (pct / 100) * circumference;
+            document.getElementById('progressRing').style.strokeDashoffset = offset;
+            document.getElementById('progressPercentText').textContent = `${pct}%`;
+            document.getElementById('progressBarLinear').style.width = `${pct}%`;
+            document.getElementById('progressSummaryText').textContent = t().progressSummary(completed, total);
+
+            // Quick Stat Numbers
+            document.getElementById('statActive').textContent = active;
+            document.getElementById('statHigh').textContent = highPrio;
+            document.getElementById('statOverdue').textContent = overdue;
+
+            // Sidebar View Counts
+            document.getElementById('count-all').textContent = total;
+            document.getElementById('count-active').textContent = active;
+            document.getElementById('count-overdue').textContent = overdue;
+            document.getElementById('count-completed').textContent = completed;
+        }
+
+        function renderSidebarNavigation() {
+            const dict = t();
+
+            // Highlight active status view
+            document.querySelectorAll('.status-nav-btn').forEach(btn => {
+                const isSelected = btn.dataset.status === state.filters.status;
+                if (isSelected) {
+                    btn.className = 'status-nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold bg-blue-50/90 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 transition-colors';
+                } else {
+                    btn.className = 'status-nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors';
+                }
+            });
+
+            // Render localized category buttons with counts
+            const catContainer = document.getElementById('categoryFilterList');
+            const clearCatBtn = document.getElementById('clearCatBtn');
+            clearCatBtn.classList.toggle('hidden', state.filters.category === 'all');
+
+            catContainer.innerHTML = Object.entries(CATEGORIES).map(([catKey, meta]) => {
+                const count = state.tasks.filter(t => t.category === catKey && !t.completed).length;
+                const isSelected = state.filters.category === catKey;
+                const activeClasses = isSelected
+                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 font-medium';
+
+                return `
+                    <button onclick="setCategoryFilter('${catKey}')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors ${activeClasses}">
+                        <span class="flex items-center gap-2.5">
+                            <span class="w-2 h-2 rounded-full ${meta.dot}"></span>
+                            <span>${escapeHTML(dict.categories[catKey])}</span>
+                        </span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500 font-medium">${count}</span>
+                    </button>
+                `;
+            }).join('');
+
+            // Sync Priority Select
+            document.getElementById('priorityFilterSelect').value = state.filters.priority;
+        }
+
+        function renderTaskList() {
+            const container = document.getElementById('taskListContainer');
+            const filtered = getFilteredTasks();
+            const dict = t();
+
+            // Update Section Heading & Filter Chips
+            let heading = dict.statuses[state.filters.status] || dict.statuses.all;
+            if (state.filters.category !== 'all') {
+                heading += ` · ${dict.categories[state.filters.category] || state.filters.category}`;
+            }
+            document.getElementById('currentViewHeading').textContent = heading;
+            document.getElementById('filteredCountBadge').textContent = filtered.length;
+
+            // Active Filter Chips
+            const chips = [];
+            if (state.filters.category !== 'all') {
+                const catLabel = dict.categories[state.filters.category] || state.filters.category;
+                chips.push(`<button onclick="setCategoryFilter('all')" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300/70">${escapeHTML(dict.filterChipCategory)}: ${escapeHTML(catLabel)} &times;</button>`);
+            }
+            if (state.filters.priority !== 'all') {
+                const prioLabel = dict.priorities[state.filters.priority] || state.filters.priority;
+                chips.push(`<button onclick="setPriorityFilter('all')" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300/70">${escapeHTML(dict.filterChipPriority)}: ${escapeHTML(prioLabel)} &times;</button>`);
+            }
+            document.getElementById('activeFilterChips').innerHTML = chips.join('');
+
+            // Empty State
+            const hasActiveFilters = state.filters.search || state.filters.category !== 'all' || state.filters.priority !== 'all' || state.filters.status !== 'all';
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white dark:bg-[#111827] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-500 mx-auto flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-base font-semibold text-slate-800 dark:text-slate-100">${escapeHTML(dict.emptyTitle)}</h3>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                            ${escapeHTML(hasActiveFilters ? dict.emptyFiltered : dict.emptyDefault)}
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Render Task Cards
+            container.innerHTML = filtered.map(task => {
+                const overdue = isTaskOverdue(task);
+                const catMeta = CATEGORIES[task.category] || CATEGORIES.Personal;
+                const catLabel = dict.categories[task.category] || task.category;
+                const prioMeta = PRIORITY_META[task.priority] || PRIORITY_META.medium;
+                const prioLabel = dict.priorities[task.priority] || task.priority;
+                const smartDate = formatSmartDate(task.dueDate, task.dueTime);
+                const isExpanded = state.expandedTaskIds.has(task.id);
+
+                const totalSubs = task.subtasks.length;
+                const doneSubs = task.subtasks.filter(s => s.done).length;
+                const hasDetails = (task.notes && task.notes.trim().length > 0) || totalSubs > 0;
+
+                const cardBorderClass = overdue
+                    ? 'border-rose-300/90 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10'
+                    : 'border-slate-200/85 dark:border-slate-800/90 bg-white dark:bg-[#111827]';
+
+                return `
+                    <article class="task-enter group rounded-2xl border ${cardBorderClass} shadow-card hover:shadow-soft transition-all duration-200">
+                        <div class="p-3.5 sm:p-4 flex items-start gap-3.5">
+                            <!-- Custom Checkbox -->
+                            <div class="pt-0.5">
+                                <input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleTaskComplete('${task.id}')" aria-label="Mark task complete" class="custom-checkbox prio-${task.priority}">
+                            </div>
+
+                            <!-- Task Body -->
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 onclick="openTaskModal('${task.id}')" class="text-sm sm:text-[15px] font-medium leading-snug cursor-pointer transition-colors ${task.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400'}">
+                                        ${escapeHTML(task.title)}
+                                    </h3>
+
+                                    <!-- Action Buttons -->
+                                    <div class="flex items-center gap-1 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                                        ${hasDetails ? `
+                                            <button onclick="toggleTaskExpand('${task.id}')" title="${escapeHTML(dict.expandTooltip)}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                                <svg class="w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                                            </button>
+                                        ` : ''}
+                                        <button onclick="openTaskModal('${task.id}')" title="${escapeHTML(dict.editTooltip)}" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                        </button>
+                                        <button onclick="deleteTask('${task.id}')" title="${escapeHTML(dict.deleteTooltip)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Metadata Badges Row -->
+                                <div class="flex flex-wrap items-center gap-2 mt-2">
+                                    <!-- Category Badge -->
+                                    <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md border ${catMeta.badge}">
+                                        <span>${catMeta.emoji}</span>
+                                        <span>${escapeHTML(catLabel)}</span>
+                                    </span>
+
+                                    <!-- Priority Flag -->
+                                    <span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                        <span class="w-1.5 h-1.5 rounded-full ${prioMeta.dot}"></span>
+                                        <span>${escapeHTML(prioLabel)}</span>
+                                    </span>
+
+                                    <!-- Due Date / Overdue Pill -->
+                                    ${smartDate ? `
+                                        <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md ${overdue
+                                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 font-semibold'
+                                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                            <span>${overdue ? `${escapeHTML(dict.smartDates.overduePrefix)} · ` : ''}${escapeHTML(smartDate)}</span>
+                                        </span>
+                                    ` : ''}
+
+                                    <!-- Subtasks Mini Progress Indicator -->
+                                    ${totalSubs > 0 ? `
+                                        <button onclick="toggleTaskExpand('${task.id}')" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 px-1.5 py-0.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                                            <span>${doneSubs}/${totalSubs}</span>
+                                            <span class="w-10 h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                                <span class="block h-full bg-blue-500 rounded-full" style="width: ${Math.round((doneSubs / totalSubs) * 100)}%"></span>
+                                            </span>
+                                        </button>
+                                    ` : ''}
+
+                                    <!-- Notes Indicator -->
+                                    ${task.notes ? `
+                                        <button onclick="toggleTaskExpand('${task.id}')" title="${escapeHTML(dict.notesTooltip)}" class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+                                        </button>
+                                    ` : ''}
+                                </div>
+
+                                <!-- Expandable Notes & Interactive Checklist Drawer -->
+                                ${isExpanded && hasDetails ? `
+                                    <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5 text-xs sm:text-sm">
+                                        ${task.notes ? `
+                                            <p class="text-slate-600 dark:text-slate-300 whitespace-pre-line bg-slate-50/80 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-200/50 dark:border-slate-800/80 text-xs leading-relaxed">${escapeHTML(task.notes)}</p>
+                                        ` : ''}
+                                        ${totalSubs > 0 ? `
+                                            <div class="space-y-1.5">
+                                                ${task.subtasks.map(sub => `
+                                                    <label class="flex items-center gap-2.5 cursor-pointer py-0.5 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                                                        <input type="checkbox" ${sub.done ? 'checked' : ''} onchange="toggleSubtaskInline('${task.id}', '${sub.id}')" class="custom-checkbox w-4 h-4 rounded">
+                                                        <span class="${sub.done ? 'line-through text-slate-400' : ''}">${escapeHTML(sub.text)}</span>
+                                                    </label>
+                                                `).join('')}
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            renderDashboardStats();
+            renderSidebarNavigation();
+            renderTaskList();
+        }
+
+        // Event Listeners & Global Keyboard Shortcuts
+        document.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            initHeaderDate();
+            applyTranslations();
+            renderAll();
+
+            // Real-time search input listener
+            const searchInput = document.getElementById('searchInput');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            searchInput.addEventListener('input', (e) => {
+                state.filters.search = e.target.value;
+                clearSearchBtn.classList.toggle('hidden', !e.target.value);
+                renderTaskList();
+            });
+
+            // Close modal when clicking backdrop
+            document.getElementById('taskModal').addEventListener('click', (e) => {
+                if (e.target.id === 'taskModal') closeTaskModal();
+            });
+
+            // Global Keyboard Shortcuts
+            document.addEventListener('keydown', (e) => {
+                const tag = document.activeElement.tagName.toLowerCase();
+                const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+                // Escape closes modal or blurs search
+                if (e.key === 'Escape') {
+                    const modal = document.getElementById('taskModal');
+                    if (!modal.classList.contains('hidden')) {
+                        closeTaskModal();
+                    } else if (document.activeElement === searchInput) {
+                        searchInput.blur();
+                    }
+                    return;
+                }
+
+                // Cmd/Ctrl + K or '/' focuses search bar
+                if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                    e.preventDefault();
+                    searchInput.focus();
+                    return;
+                }
+                if (!isTyping && e.key === '/') {
+                    e.preventDefault();
+                    searchInput.focus();
+                    return;
+                }
+
+                // 'N' focuses Quick Add Task input
+                if (!isTyping && e.key.toLowerCase() === 'n') {
+                    e.preventDefault();
+                    document.getElementById('quickTaskTitle').focus();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
